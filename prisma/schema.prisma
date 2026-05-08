@@ -1,0 +1,143 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-1.1.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          Int       @id @default(autoincrement())
+  username    String    @unique
+  email       String    @unique
+  passwordHash String
+  role        String    @default("PLAYER")
+  totalScore  Int       @default(0)
+  quizzes     Quiz[]    @relation("creator_quizzes")
+  rooms       Room[]    @relation("host_rooms")
+  participants Participant[]
+  quizResults QuizResult[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Quiz {
+  id                   Int       @id @default(autoincrement())
+  title                String
+  description          String?
+  category             String?
+  timeLimitPerQuestion Int       @default(30)
+  isPublished          Boolean   @default(false)
+  archivedAt           DateTime?
+  creatorId            Int
+  creator              User      @relation(fields: [creatorId], references: [id], name: "creator_quizzes")
+  questions            Question[]
+  rooms                Room[]
+  sessions             QuizSession[]
+  quizResults          QuizResult[]
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
+model Question {
+  id          Int            @id @default(autoincrement())
+  quizId      Int
+  quiz        Quiz           @relation(fields: [quizId], references: [id])
+  text        String
+  type        String         @default("TEXT")
+  imageUrl    String?
+  allowMultiple Boolean      @default(false)
+  orderNum    Int
+  answerOptions AnswerOption[]
+  answers     Answer[]
+  createdAt   DateTime       @default(now())
+}
+
+model AnswerOption {
+  id         Int     @id @default(autoincrement())
+  questionId Int
+  question   Question @relation(fields: [questionId], references: [id])
+  text       String
+  isCorrect  Boolean
+  orderNum   Int
+  answers    Answer[]
+}
+
+model Room {
+  id Int @id @default(autoincrement())
+  quizId Int
+  quiz Quiz @relation(fields: [quizId], references: [id])
+  hostId Int
+  host User @relation(fields: [hostId], references: [id], name: "host_rooms")
+  roomCode String @unique
+  status String @default("LOBBY")
+  currentQuestionIndex Int @default(-1)
+  questionStartTime DateTime?
+  currentSessionId Int? @unique
+  currentSession QuizSession? @relation("room_current_session", fields: [currentSessionId], references: [id])
+  participants Participant[]
+  quizResults QuizResult[]
+  sessions QuizSession[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model QuizSession {
+  id Int @id @default(autoincrement())
+  roomId Int
+  room Room @relation(fields: [roomId], references: [id])
+  currentRoom Room? @relation("room_current_session")
+  quizId Int
+  quiz Quiz @relation(fields: [quizId], references: [id])
+  status String @default("ACTIVE")
+  startedAt DateTime @default(now())
+  finishedAt DateTime?
+  results QuizResult[]
+}
+
+model Participant {
+  id Int @id @default(autoincrement())
+  roomId Int
+  room Room @relation(fields: [roomId], references: [id])
+  userId Int
+  user User @relation(fields: [userId], references: [id])
+  score Int @default(0)
+  isConnected Boolean @default(true)
+  joinedAt DateTime @default(now())
+  leftAt DateTime?
+  answers Answer[]
+}
+
+model Answer {
+  id Int @id @default(autoincrement())
+  participantId Int
+  participant Participant @relation(fields: [participantId], references: [id])
+  questionId Int
+  question Question @relation(fields: [questionId], references: [id])
+  answerOptionId Int
+  answerOption AnswerOption @relation(fields: [answerOptionId], references: [id])
+  isCorrect Boolean
+  answeredAt DateTime @default(now())
+  timeTakenMs Int
+}
+
+model QuizResult {
+  id Int @id @default(autoincrement())
+  roomId Int
+  room Room @relation(fields: [roomId], references: [id])
+  sessionId Int?
+  session QuizSession? @relation(fields: [sessionId], references: [id])
+  userId Int
+  user User @relation(fields: [userId], references: [id])
+  quizId Int
+  quiz Quiz @relation(fields: [quizId], references: [id])
+  totalScore Int
+  correctAnswers Int
+  totalQuestions Int
+  position Int
+  completedAt DateTime @default(now())
+}
+
+
